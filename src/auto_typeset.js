@@ -1,3 +1,4 @@
+import { lazyTypesetter } from "./lazy_typeset.js"
 import { typesetMath } from "./typeset_math.js"
 
 const DEFAULT_EVENTS = [ "DOMContentLoaded", "turbo:load", "turbo:frame-load", "turbo:render" ]
@@ -15,12 +16,16 @@ const DEFAULT_EVENTS = [ "DOMContentLoaded", "turbo:load", "turbo:frame-load", "
 // passes that do legitimately overlap, e.g. turbo:load racing a slow
 // DOMContentLoaded.
 //
+// With lazy: true, each pass only starts to watch the equations it finds, and
+// an equation is typeset when it comes near the screen (see lazy_typeset.js).
+//
 // Returns a teardown function that removes exactly the listeners this call
-// registered.
-export function startMathjaxAutoTypeset({ events = DEFAULT_EVENTS, ...options } = {}) {
+// registered, and stops watching.
+export function startMathjaxAutoTypeset({ events = DEFAULT_EVENTS, lazy = false, ...options } = {}) {
+  const typesetter = lazy && "IntersectionObserver" in window ? lazyTypesetter(options) : null
   const handler = (event) => {
     const root = event.target?.nodeType === 1 ? event.target : document
-    return typesetMath(root, options)
+    return typesetter ? typesetter.watch(root) : typesetMath(root, options)
   }
 
   const parsing = document.readyState === "loading"
@@ -29,5 +34,8 @@ export function startMathjaxAutoTypeset({ events = DEFAULT_EVENTS, ...options } 
   listened.forEach((name) => document.addEventListener(name, handler))
   if (!parsing) handler({})
 
-  return () => listened.forEach((name) => document.removeEventListener(name, handler))
+  return () => {
+    listened.forEach((name) => document.removeEventListener(name, handler))
+    typesetter?.disconnect()
+  }
 }

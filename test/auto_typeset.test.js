@@ -97,3 +97,100 @@ describe("startMathjaxAutoTypeset", () => {
     expect(handle.calls).toHaveLength(0)
   })
 })
+
+describe("startMathjaxAutoTypeset with lazy: true", () => {
+  let teardown, observers
+
+  class FakeIntersectionObserver {
+    constructor(callback, options) {
+      this.callback = callback
+      this.options = options
+      this.watched = new Set()
+      observers.push(this)
+    }
+
+    observe(element) { this.watched.add(element) }
+    unobserve(element) { this.watched.delete(element) }
+    disconnect() { this.watched.clear() }
+
+    report(elements, isIntersecting) {
+      this.callback(elements.map((target) => ({ target, isIntersecting })))
+      return new Promise((resolve) => setTimeout(resolve, 0))
+    }
+  }
+
+  beforeEach(() => {
+    observers = []
+    document.body.innerHTML = ""
+    document.body.append(el("span", "near"), el("div", "far"))
+    stubReadyState("complete")
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
+  })
+
+  afterEach(() => {
+    teardown?.()
+    teardown = undefined
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it("typesets nothing until an equation comes near", async () => {
+    const handle = installFakeMathJax()
+
+    teardown = startMathjaxAutoTypeset({ lazy: true })
+    await observers[0].report([ ...document.body.children ], false)
+
+    expect(observers[0].watched.size).toBe(2)
+    expect(handle.calls).toHaveLength(0)
+  })
+
+  it("typesets only the equations that came near, and stops watching them", async () => {
+    const handle = installFakeMathJax()
+    const [ near, far ] = document.body.children
+
+    teardown = startMathjaxAutoTypeset({ lazy: true })
+    await observers[0].report([ near ], true)
+
+    expect(handle.calls.map((call) => call.latex)).toEqual([ "near" ])
+    expect([ ...observers[0].watched ]).toEqual([ far ])
+  })
+
+  it("passes the other options on", async () => {
+    installFakeMathJax()
+    const [ near ] = document.body.children
+
+    teardown = startMathjaxAutoTypeset({ lazy: true, accessible: false })
+    await observers[0].report([ near ], true)
+
+    expect(near.hasAttribute("role")).toBe(false)
+  })
+
+  it("watches the equations that Turbo adds", () => {
+    installFakeMathJax()
+    const added = el("span", "added")
+
+    teardown = startMathjaxAutoTypeset({ lazy: true })
+    document.body.append(added)
+    document.dispatchEvent(new window.Event("turbo:render"))
+
+    expect(observers[0].watched.has(added)).toBe(true)
+  })
+
+  it("stops watching on teardown", () => {
+    installFakeMathJax()
+
+    startMathjaxAutoTypeset({ lazy: true })()
+
+    expect(observers[0].watched.size).toBe(0)
+  })
+
+  it("typesets everything at once in a browser without IntersectionObserver", async () => {
+    vi.unstubAllGlobals()
+    const handle = installFakeMathJax()
+
+    teardown = startMathjaxAutoTypeset({ lazy: true })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(handle.calls).toHaveLength(2)
+  })
+})

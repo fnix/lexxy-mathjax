@@ -47,13 +47,21 @@ export async function typesetMath(root = document, options = {}) {
   return enqueue(() => typesetMathNow(root, options))
 }
 
-async function typesetMathNow(root, {
+// The same pass for a list of elements, for callers that already know which
+// equations they want.
+export async function typesetElements(elements, options = {}) {
+  return enqueue(() => typesetElementsNow(elements, options))
+}
+
+async function typesetMathNow(root, { selector = DEFAULT_SELECTOR, ...options } = {}) {
+  return typesetElementsNow(collectElements(root, selector), options)
+}
+
+async function typesetElementsNow(elements, {
   output = "auto",
-  selector = DEFAULT_SELECTOR,
   force = false,
   accessible = true
 } = {}) {
-  const elements = collectElements(root, selector)
   if (elements.length === 0) return { total: 0, typeset: 0, failed: 0, skipped: 0, mathjax: true }
 
   const mathjax = await findMathJax()
@@ -115,7 +123,7 @@ function yieldToBrowser() {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-function collectElements(root, selector) {
+export function collectElements(root, selector = DEFAULT_SELECTOR) {
   const own = root.matches?.(selector) ? [ root ] : []
   return own.concat([ ...root.querySelectorAll(selector) ])
 }

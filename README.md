@@ -141,6 +141,14 @@ startMathjaxAutoTypeset()
 
 `@fnix/lexxy-mathjax/typeset` is a separate entry point from the package's default export: it pulls in neither lexxy nor Lexical, so a display-only page doesn't load the editor. It re-typesets on `DOMContentLoaded`, `turbo:load`, `turbo:frame-load` and `turbo:render`, skips equations it has already rendered (so repeated Turbo navigations are cheap), and leaves any equation inside a live `<lexxy-editor>` to the extension.
 
+A page with hundreds of equations can typeset each one only when it comes near the screen:
+
+```js
+startMathjaxAutoTypeset({ lazy: true })
+```
+
+Until then an equation shows its LaTeX source, also in print and in the browser's page search. An equation counts as near at 1,000 pixels, inside a scrolling container too; a browser without [`scrollMargin`](https://developer.mozilla.org/docs/Web/API/IntersectionObserver/scrollMargin) typesets the equations of such a container when they become visible.
+
 For manual control — a specific container, a one-off re-render, or Stimulus — call `typesetMath` directly. It never throws and resolves with a summary:
 
 ```js
@@ -251,5 +259,6 @@ The code follows lexxy's own conventions: plain ES modules, vanilla JS, no build
 - `src/helpers/mathjax_helper.js` — serialized MathJax typesetting with graceful degradation; shared by the editor and by `typeset_math.js`
 - `src/typeset_math.js` — `typesetMath(root)`, the display-page renderer; batches conversions and refreshes MathJax's stylesheet once per call instead of once per equation
 - `src/auto_typeset.js` — `startMathjaxAutoTypeset()`, wires `typesetMath` to `DOMContentLoaded`/Turbo events
+- `src/lazy_typeset.js` — the `lazy: true` option: an `IntersectionObserver` that typesets equations near the screen
 - `src/typeset.js` — the `@fnix/lexxy-mathjax/typeset` entry point (re-exports the two above without pulling in lexxy/Lexical)
 - `styles/lexxy-mathjax.css` — presentation for equations and the editor dialog; the `--lexxy-math-*` custom properties it exposes are a public contract (see [Theming](#theming)), covered by `test/styles.test.js`
