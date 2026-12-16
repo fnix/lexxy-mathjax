@@ -98,7 +98,7 @@ describe("startMathjaxAutoTypeset", () => {
   })
 })
 
-describe("startMathjaxAutoTypeset with lazy: true", () => {
+describe("startMathjaxAutoTypeset near the screen", () => {
   let teardown, observers
 
   class FakeIntersectionObserver {
@@ -137,7 +137,7 @@ describe("startMathjaxAutoTypeset with lazy: true", () => {
   it("typesets nothing until an equation comes near", async () => {
     const handle = installFakeMathJax()
 
-    teardown = startMathjaxAutoTypeset({ lazy: true })
+    teardown = startMathjaxAutoTypeset()
     await observers[0].report([ ...document.body.children ], false)
 
     expect(observers[0].watched.size).toBe(2)
@@ -148,7 +148,7 @@ describe("startMathjaxAutoTypeset with lazy: true", () => {
     const handle = installFakeMathJax()
     const [ near, far ] = document.body.children
 
-    teardown = startMathjaxAutoTypeset({ lazy: true })
+    teardown = startMathjaxAutoTypeset()
     await observers[0].report([ near ], true)
 
     expect(handle.calls.map((call) => call.latex)).toEqual([ "near" ])
@@ -159,7 +159,7 @@ describe("startMathjaxAutoTypeset with lazy: true", () => {
     installFakeMathJax()
     const [ near ] = document.body.children
 
-    teardown = startMathjaxAutoTypeset({ lazy: true, accessible: false })
+    teardown = startMathjaxAutoTypeset({ accessible: false })
     await observers[0].report([ near ], true)
 
     expect(near.hasAttribute("role")).toBe(false)
@@ -169,7 +169,7 @@ describe("startMathjaxAutoTypeset with lazy: true", () => {
     installFakeMathJax()
     const added = el("span", "added")
 
-    teardown = startMathjaxAutoTypeset({ lazy: true })
+    teardown = startMathjaxAutoTypeset()
     document.body.append(added)
     document.dispatchEvent(new window.Event("turbo:render"))
 
@@ -179,16 +179,26 @@ describe("startMathjaxAutoTypeset with lazy: true", () => {
   it("stops watching on teardown", () => {
     installFakeMathJax()
 
-    startMathjaxAutoTypeset({ lazy: true })()
+    startMathjaxAutoTypeset()()
 
     expect(observers[0].watched.size).toBe(0)
+  })
+
+  it("typesets everything at once with lazy: false", async () => {
+    const handle = installFakeMathJax()
+
+    teardown = startMathjaxAutoTypeset({ lazy: false })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(observers).toHaveLength(0)
+    expect(handle.calls).toHaveLength(2)
   })
 
   it("typesets everything at once in a browser without IntersectionObserver", async () => {
     vi.unstubAllGlobals()
     const handle = installFakeMathJax()
 
-    teardown = startMathjaxAutoTypeset({ lazy: true })
+    teardown = startMathjaxAutoTypeset()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(handle.calls).toHaveLength(2)

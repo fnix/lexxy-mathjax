@@ -16,12 +16,13 @@ const DEFAULT_EVENTS = [ "DOMContentLoaded", "turbo:load", "turbo:frame-load", "
 // passes that do legitimately overlap, e.g. turbo:load racing a slow
 // DOMContentLoaded.
 //
-// With lazy: true, each pass only starts to watch the equations it finds, and
-// an equation is typeset when it comes near the screen (see lazy_typeset.js).
+// Each pass only starts to watch the equations it finds, and an equation is
+// typeset when it comes near the screen (see lazy_typeset.js). With
+// lazy: false, each pass typesets every equation it finds.
 //
 // Returns a teardown function that removes exactly the listeners this call
 // registered, and stops watching.
-export function startMathjaxAutoTypeset({ events = DEFAULT_EVENTS, lazy = false, ...options } = {}) {
+export function startMathjaxAutoTypeset({ events = DEFAULT_EVENTS, lazy = true, ...options } = {}) {
   const typesetter = lazy && "IntersectionObserver" in window ? lazyTypesetter(options) : null
   const handler = (event) => {
     const root = event.target?.nodeType === 1 ? event.target : document
